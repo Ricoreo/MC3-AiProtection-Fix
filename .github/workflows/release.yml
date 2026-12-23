@@ -1,0 +1,35 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || github.event.before == '164a6635298364497dd41265374b81fdd1a88edc'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sh build.sh
+      - run: cd dist && sha256sum -c *.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aipfix
+          path: dist/*
+      - if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "MC3 AiProtection Fix $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+
+      - name: Publish initial release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '164a6635298364497dd41265374b81fdd1a88edc'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.1.1 dist/* --target "$GITHUB_SHA" --title "MC3 AiProtection Fix v1.1.1" --notes-file CHANGELOG.md
